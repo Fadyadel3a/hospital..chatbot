@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مساعد مستشفى مجدي يعقوب (نموذج)</title>
+<meta name="claude:search" content="شات بوت عربي لاستقبال مستشفى تجريبي. يجيب عن الأقسام والمواعيد والزيارة ويساعد في تجهيز طلب حجز. Arabic hospital reception chatbot assistant.">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#eef3f5;--panel:#fff;--ink:#12303b;--sign:#0b5566;--on:#fff;--line:#cbdadf;--alert:#b3261e;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1c22;--panel:#16282f;--ink:#e4eff2;--sign:#127086;--line:#2c454e;--alert:#c9453d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1c22;--panel:#16282f;--ink:#e4eff2;--sign:#127086;--line:#2c454e;--alert:#c9453d;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--ink);font:16px/1.7 "Readex Pro",Tahoma,sans-serif}
+main{height:100%;max-width:42rem;margin:auto;display:flex;flex-direction:column;background:var(--panel)}
+header{background:var(--sign);color:var(--on);padding:.8rem 1rem}
+h1{font-size:1.25rem;margin:0}
+header p{margin:0;font-size:.85rem}
+.er{background:var(--alert);color:#fff;padding:.35rem 1rem;font-size:.85rem;font-weight:600}
+#log{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.6rem}
+.m{max-width:85%;padding:.55rem .85rem;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bot{align-self:flex-start;background:var(--bg);border-start-start-radius:3px}
+.me{align-self:flex-end;background:var(--sign);color:var(--on);border-start-end-radius:3px}
+#chips{display:flex;gap:.4rem;overflow-x:auto;padding:.5rem 1rem}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:.45rem .8rem}
+button{cursor:pointer;white-space:nowrap}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--sign);outline-offset:1px}
+.row{display:flex;gap:.5rem;padding:.5rem 1rem 1rem}
+input{flex:1;min-width:0}
+#send{background:var(--sign);color:var(--on)}
+</style>
+</head>
+<body>
+<main>
+<header><h1 id="name"></h1><p>نموذج تجريبي غير رسمي، والبيانات مش حقيقية.</p></header>
+<div class="er">حالة طارئة؟ اتصل بالإسعاف 123 أو توجه لأقرب طوارئ فورًا.</div>
+<div id="log" aria-live="polite"></div>
+<div id="chips"></div>
+<div class="row"><input id="q" placeholder="اكتب سؤالك هنا" aria-label="سؤالك"><button id="send">إرسال</button></div>
+</main>
+<script>
+// غيّر البيانات دي عشان تستخدم البوت لأي مكان تاني
+const CONFIG={
+ name:"مستشفى مجدي يعقوب",
+ info:`العيادات الخارجية: السبت إلى الخميس من 9 ص إلى 9 م. الطوارئ 24 ساعة.
+الأقسام: باطنة (د. أحمد سامي، السبت والاثنين)، أطفال (د. منى عادل، يوميًا)، عظام (د. كريم حسن، الأحد والأربعاء)، قلب (د. هالة فؤاد، الثلاثاء والخميس)، نساء وتوليد (د. سارة نبيل، السبت والثلاثاء).
+سعر الكشف: 350 جنيه، الاستشارة خلال 14 يوم مجانًا.
+الزيارة: يوميًا من 4 م إلى 7 م، زائرين اثنين لكل مريض.
+المعمل والأشعة: من 8 ص إلى 10 م.
+الحجز: المساعد يجمع الاسم والقسم واليوم ورقم الموبايل، والاستقبال هو اللي يأكد.`,
+ chips:{"مواعيد العيادات":"العيادات من السبت للخميس، 9 ص إلى 9 م. الطوارئ 24 ساعة.","سعر الكشف":"الكشف 350 جنيه، والاستشارة خلال 14 يوم مجانًا.","مواعيد الزيارة":"يوميًا من 4 إلى 7 مساءً، زائرين لكل مريض.","عايز أحجز":"تمام، ابعت الاسم والقسم واليوم المناسب ورقم الموبايل."}
+};
+const $=id=>document.getElementById(id), history=[];
+let busy=false;
+$("name").textContent=CONFIG.name;
+function add(who,text){const d=document.createElement("div");d.className="m "+who;d.textContent=text;$("log").append(d);$("log").scrollTop=1e9;return d}
+const ai=window.claude&&claude.use?claude.use("sample").catch(()=>null):Promise.resolve(null);
+function offline(t){const k=Object.keys(CONFIG.chips).find(k=>k.split(" ").some(w=>w.length>3&&t.includes(w.replace(/^ال/,""))));return k?CONFIG.chips[k]:"المساعد الذكي مش متاح دلوقتي. جرّب الأزرار اللي تحت أو كلّم الاستقبال."}
+async function ask(t){
+ t=t.trim(); if(!t||busy)return;
+ busy=true;$("send").disabled=true;$("q").value="";
+ add("me",t);history.push("المستخدم: "+t);
+ const box=add("bot","بيكتب…");
+ let answer;
+ try{
+  const sample=await ai;
+  if(!sample) answer=offline(t);
+  else{
+   const prompt=`أنت مساعد استقبال في ${CONFIG.name}. رد بالعامية المصرية باختصار وبدون تنسيق Markdown.
+استخدم المعلومات التالية فقط، ولو المعلومة مش موجودة قول إنك مش متأكد ووجّه للاستقبال.
+ممنوع التشخيص أو وصف أدوية. ممكن تقترح القسم المناسب. لو فيه أعراض خطيرة (ألم صدر، ضيق نفس، نزيف شديد، إغماء، أعراض جلطة) أو خطر على الحياة، اطلب الاتصال بـ 123 فورًا قبل أي حاجة.
+في الحجز اجمع البيانات الناقصة، وقول إن الطلب لسه متبعتش ومحتاج تأكيد من الاستقبال بالتليفون.
+المعلومات:
+${CONFIG.info}
+
+المحادثة:
+${history.slice(-12).join("\n")}
+المساعد:`;
+   const r=await sample(prompt,{modelTier:"quick",cache:false,onText:({text})=>{box.textContent=text;$("log").scrollTop=1e9}});
+   answer=r.text;
+  }
+  history.push("المساعد: "+answer);
+ }catch(e){answer="حصلت مشكلة في الرد. ابعت سؤالك تاني بعد شوية، ولو الحالة طارئة اتصل بـ 123."}
+ box.textContent=answer;$("log").scrollTop=1e9;
+ busy=false;$("send").disabled=false;
+}
+for(const k in CONFIG.chips){const b=document.createElement("button");b.textContent=k;b.onclick=()=>ask(k);$("chips").append(b)}
+$("send").onclick=()=>ask($("q").value);
+$("q").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)ask(e.target.value)};
+add("bot","أهلًا بيك 👋 أقدر أساعدك في الأقسام والمواعيد والأسعار وطلب الحجز. تحب تسأل عن إيه؟");
+</script>
+</body>
+</html>
